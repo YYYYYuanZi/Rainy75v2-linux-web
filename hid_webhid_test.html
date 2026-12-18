@@ -1,0 +1,61 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>WebHID 设备枚举自检</title>
+<style>
+body{font-family:ui-monospace,Menlo,monospace;background:#111;color:#eee;padding:20px}
+button{font-size:16px;padding:8px 14px;margin-right:8px}
+pre{background:#1c1c1c;padding:12px;border-radius:6px;white-space:pre-wrap}
+.ok{color:#7ee787}.bad{color:#ff7b72}
+</style></head>
+<body>
+<h3>Rainy75 V2 · WebHID 自检</h3>
+<p>先执行 <code>sudo bash setup_rainy75_hid.sh</code>，然后点击下面按钮。</p>
+<button id="b1">① 枚举所有已授权设备 (getDevices)</button>
+<button id="b2">② 请求设备（无过滤）</button>
+<button id="b3">③ 请求 Rainy75 厂商接口 (0x036b/0xFF60)</button>
+<pre id="out">等待操作…</pre>
+<script>
+const out = document.getElementById('out');
+const log = s => { out.textContent += "\n" + s; out.scrollTop = out.scrollHeight; };
+const set = s => { out.textContent = s; };
+out.textContent = "navigator.hid = " + (navigator.hid ? "PRESENT（支持 WebHID）" : "ABSENT（换 Chrome/Edge 桌面版）");
+
+function dump(devs){
+  devs.forEach((d,i)=>{
+    log(`[${i}] productName="${d.productName}" vendorId=0x${d.vendorId.toString(16)} ` +
+        `productId=0x${d.productId.toString(16)} collections=${d.collections.map(c=>c.usagePage.toString(16)+':'+c.usage.toString(16)).join(',')}`);
+  });
+  if(!devs.length) log("（没有枚举到任何设备）");
+}
+
+document.getElementById('b1').onclick = async () => {
+  try { const devs = await navigator.hid.getDevices(); set("getDevices →"); dump(devs); }
+  catch(e){ set("getDevices 失败: " + e); }
+};
+
+async function req(filters, label){
+  set(label + " → 正在弹出设备选择框…");
+  try {
+    const devs = await navigator.hid.requestDevice({ filters });
+    log("已授权:"); dump(devs);
+    for (const d of devs){
+      const tag = `${d.productName} [${d.collections.map(c=>c.usagePage.toString(16)+':'+c.usage.toString(16)).join(',')}]`;
+      if (d.opened){ log("已处于打开状态 → " + tag); continue; }
+      try {
+        await d.open();
+        log("open() 成功 → " + tag);
+      } catch(e){
+        if (e.name === "InvalidStateError") log("open() 成功（同一物理设备已被打开）→ " + tag);
+        else log("open() 真正失败: " + e.name + " " + e.message + "（NotAllowedError=权限不足，检查 /dev/hidraw 权限或占用）");
+      }
+    }
+  } catch(e){ set("requestDevice 失败: " + e); }
+}
+
+document.getElementById('b2').onclick = () => req([], "requestDevice(无过滤)");
+document.getElementById('b3').onclick = () => req(
+  [{vendorId:0x36b0},{usagePage:0xFF60},{usagePage:0xFF1C}],
+  "requestDevice(Rainy75 过滤)");
+</script>
+</body>
+</html>
