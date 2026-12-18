@@ -1,4 +1,4 @@
-# Rainy75 V2 Linux WebHID 权限配置脚本
+# WOB Rainy75 V2 Linux Web
 
 让 Linux 普通用户和 Chrome / Edge 网页驱动（[wobwxe.com](https://www.wobwxe.com/)）能直接读写 **Rainy75 V2**（VID `36b0`）的 `hidraw` 接口，支持 2.4G 接收器与有线双模式，兼容 Ubuntu Snap 版浏览器。
 
